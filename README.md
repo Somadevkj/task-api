@@ -7,7 +7,7 @@ A small CRUD API for a to-do list, built with Python and FastAPI. Tasks are stor
 Needs Python 3.10 or newer. From the project folder:
 
 ```bash
-pip install -r requirements.txt \&\& python -m uvicorn main:app --port 8000
+pip install -r requirements.txt && python -m uvicorn main:app --port 8000
 ```
 
 Open http://localhost:8000/docs for Swagger UI.
@@ -41,5 +41,5 @@ content-type: application/json
 
 ## Swagger UI
 
-!\[Swagger UI](swagger.png)
+![Swagger UI](swagger.png)
 
