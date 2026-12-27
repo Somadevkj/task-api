@@ -1,9 +1,10 @@
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from fastapi.openapi.utils import get_openapi
 from pydantic import BaseModel, StrictBool, StrictStr
 
-app = FastAPI()
+app = FastAPI(title="Task API", version="1.0")
 
 # The "database": a list in memory. It resets when the server restarts.
 tasks = [
@@ -12,6 +13,7 @@ tasks = [
     {"id": 3, "title": "Publish to GitHub", "done": False},
 ]
 
+
 # The next free id. It only goes up, so a deleted id is never reused.
 next_id = 4
 
@@ -19,10 +21,16 @@ next_id = 4
 class NewTask(BaseModel):
     title: StrictStr
 
+    model_config = {"json_schema_extra": {"examples": [{"title": "Buy milk"}]}}
+
 
 class TaskUpdate(BaseModel):
     title: StrictStr | None = None
     done: StrictBool | None = None
+
+    model_config = {
+        "json_schema_extra": {"examples": [{"title": "Buy oat milk", "done": True}]}
+    }
 
 
 def find_task(task_id):
@@ -30,6 +38,10 @@ def find_task(task_id):
         if task["id"] == task_id:
             return task
     return None
+
+
+NOT_FOUND = {404: {"description": "Task not found"}}
+BAD_REQUEST = {400: {"description": "Invalid input"}}
 
 
 def error(status, message):
@@ -46,22 +58,22 @@ def invalid_request(request: Request, exc: RequestValidationError):
     return error(400, f"Invalid {field}: {first['msg']}")
 
 
-@app.get("/")
+@app.get("/", summary="Describe the API")
 def root():
     return {"name": "Task API", "version": "1.0", "endpoints": ["/tasks"]}
 
 
-@app.get("/health")
+@app.get("/health", summary="Check the server is alive")
 def health():
     return {"status": "ok"}
 
 
-@app.get("/tasks")
+@app.get("/tasks", summary="List all tasks")
 def list_tasks():
     return tasks
 
 
-@app.get("/tasks/{task_id}")
+@app.get("/tasks/{task_id}", summary="Get one task", responses={**NOT_FOUND, **BAD_REQUEST})
 def get_task(task_id: int):
     task = find_task(task_id)
     if task is None:
@@ -69,7 +81,7 @@ def get_task(task_id: int):
     return task
 
 
-@app.post("/tasks", status_code=201)
+@app.post("/tasks", status_code=201, summary="Create a task", responses=BAD_REQUEST)
 def create_task(body: NewTask):
     global next_id
     title = body.title.strip()
@@ -81,7 +93,7 @@ def create_task(body: NewTask):
     return task
 
 
-@app.put("/tasks/{task_id}")
+@app.put("/tasks/{task_id}", summary="Update a task", responses={**NOT_FOUND, **BAD_REQUEST})
 def update_task(task_id: int, body: TaskUpdate):
     task = find_task(task_id)
     if task is None:
@@ -98,10 +110,27 @@ def update_task(task_id: int, body: TaskUpdate):
     return task
 
 
-@app.delete("/tasks/{task_id}", status_code=204)
+@app.delete("/tasks/{task_id}", status_code=204, summary="Delete a task", responses={**NOT_FOUND, **BAD_REQUEST})
 def delete_task(task_id: int):
     task = find_task(task_id)
     if task is None:
         return error(404, f"Task {task_id} not found")
     tasks.remove(task)
     return Response(status_code=204)
+
+
+# Remove the automatic 422 from the docs, because this API returns 400 instead.
+def custom_openapi():
+    if app.openapi_schema:
+        return app.openapi_schema
+    schema = get_openapi(title=app.title, version=app.version, routes=app.routes)
+    for path in schema["paths"].values():
+        for operation in path.values():
+            operation["responses"].pop("422", None)
+    for name in ("HTTPValidationError", "ValidationError"):
+        schema["components"]["schemas"].pop(name, None)
+    app.openapi_schema = schema
+    return schema
+
+
+app.openapi = custom_openapi
