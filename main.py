@@ -40,6 +40,16 @@ def init_db():
 
 init_db()
 
+def row_to_task(row):
+    return {"id": row["id"], "title": row["title"], "done": bool(row["done"])}
+
+
+def fetch_task(task_id):
+    db = get_db()
+    row = db.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone()
+    db.close()
+    return row_to_task(row) if row else None
+
 # The "database": a list in memory. It resets when the server restarts.
 tasks = [
     {"id": 1, "title": "Read the assignment", "done": True},
@@ -104,12 +114,16 @@ def health():
 
 @app.get("/tasks", summary="List all tasks")
 def list_tasks():
-    return tasks
+        db = get_db()
+        rows = db.execute("SELECT * FROM tasks ORDER BY id").fetchall()
+        db.close()
+        return [row_to_task(row) for row in rows]
+
 
 
 @app.get("/tasks/{task_id}", summary="Get one task", responses={**NOT_FOUND, **BAD_REQUEST})
 def get_task(task_id: int):
-    task = find_task(task_id)
+    task = fetch_task(task_id)
     if task is None:
         return error(404, f"Task {task_id} not found")
     return task
