@@ -17,7 +17,6 @@ def get_db():
 
 
 def init_db():
-    repository.init_db()
     db = get_db()
     with db:  # saves the changes, or undoes them if something fails
         db.execute("""
@@ -39,7 +38,7 @@ def init_db():
             )
     db.close()
 
-
+repository.init_db()
 init_db()
 
 def row_to_task(row):
@@ -102,16 +101,14 @@ def health():
 
 @app.get("/tasks", summary="List all tasks")
 def list_tasks():
-    db = get_db()
-    rows = db.execute("SELECT * FROM tasks ORDER BY id").fetchall()
-    db.close()
-    return [row_to_task(row) for row in rows]
+    return repository.list_tasks()
+
 
 
 
 @app.get("/tasks/{task_id}", summary="Get one task", responses={**NOT_FOUND, **BAD_REQUEST})
 def get_task(task_id: int):
-    task = fetch_task(task_id)
+    task = repository.get_task(task_id)
     if task is None:
         return error(404, f"Task {task_id} not found")
     return task

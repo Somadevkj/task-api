@@ -32,3 +32,15 @@ def init_db():
                         ("Publish to GitHub", False),
                     ],
                 )
+
+
+def list_tasks():
+    with connect() as conn:
+        return conn.execute("SELECT id, title, done FROM tasks ORDER BY id").fetchall()
+
+
+def get_task(task_id):
+    with connect() as conn:
+        return conn.execute(
+            "SELECT id, title, done FROM tasks WHERE id = %s", (task_id,)
+        ).fetchone()
