@@ -128,22 +128,22 @@ def get_task(task_id: int):
         return error(404, f"Task {task_id} not found")
     return task
 
-
 @app.post("/tasks", status_code=201, summary="Create a task", responses=BAD_REQUEST)
 def create_task(body: NewTask):
-    global next_id
     title = body.title.strip()
     if not title:
         return error(400, "Title must not be empty")
-    task = {"id": next_id, "title": title, "done": False}
-    tasks.append(task)
-    next_id += 1
-    return task
-
+    db = get_db()
+    with db:
+        cursor = db.execute(
+            "INSERT INTO tasks (title, done) VALUES (?, ?)", (title, 0)
+        )
+    db.close()
+    return fetch_task(cursor.lastrowid)
 
 @app.put("/tasks/{task_id}", summary="Update a task", responses={**NOT_FOUND, **BAD_REQUEST})
 def update_task(task_id: int, body: TaskUpdate):
-    task = find_task(task_id)
+    task = fetch_task(task_id)
     if task is None:
         return error(404, f"Task {task_id} not found")
     if body.title is None and body.done is None:
