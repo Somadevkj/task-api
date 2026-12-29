@@ -45,3 +45,10 @@ content-type: application/json
 
 
 
+## Exploring the database
+
+```sql
+DELETE FROM tasks WHERE done = 1;
+```
+
+This query deleted every completed task. Because I had just marked all tasks as done, it removed all three, and GET /tasks returned an empty list [] without restarting the server.
