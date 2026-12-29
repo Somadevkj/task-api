@@ -4,6 +4,7 @@ from fastapi.responses import JSONResponse
 from fastapi.openapi.utils import get_openapi
 from pydantic import BaseModel, StrictBool, StrictStr
 import sqlite3
+import repository
 
 app = FastAPI(title="Task API", version="1.0")
 DB_FILE = "tasks.db"
@@ -16,6 +17,7 @@ def get_db():
 
 
 def init_db():
+    repository.init_db()
     db = get_db()
     with db:  # saves the changes, or undoes them if something fails
         db.execute("""

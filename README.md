@@ -57,3 +57,8 @@ DELETE FROM tasks WHERE done = 1;
 
 This query deleted every completed task. Because I had just marked all tasks as done, it removed all three, and GET /tasks returned an empty list [] without restarting the server.
 
+## Database (Docker)
+
+```
+docker run --name taskdb -e POSTGRES_PASSWORD=dev -e POSTGRES_DB=tasks -p 5433:5432 -v taskdata:/var/lib/postgresql/data -d postgres:17
+```
