@@ -1,57 +1,13 @@
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
 from fastapi.openapi.utils import get_openapi
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, StrictBool, StrictStr
-import sqlite3
+
 import repository
 
 app = FastAPI(title="Task API", version="1.0")
-DB_FILE = "tasks.db"
-
-
-def get_db():
-    db = sqlite3.connect(DB_FILE)
-    db.row_factory = sqlite3.Row  # lets us read columns by name
-    return db
-
-
-def init_db():
-    db = get_db()
-    with db:  # saves the changes, or undoes them if something fails
-        db.execute("""
-            CREATE TABLE IF NOT EXISTS tasks (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                title TEXT NOT NULL,
-                done INTEGER NOT NULL DEFAULT 0
-            )
-        """)
-        count = db.execute("SELECT COUNT(*) FROM tasks").fetchone()[0]
-        if count == 0:
-            db.executemany(
-                "INSERT INTO tasks (title, done) VALUES (?, ?)",
-                [
-                    ("Read the assignment", 1),
-                    ("Build the API", 0),
-                    ("Publish to GitHub", 0),
-                ],
-            )
-    db.close()
-
 repository.init_db()
-init_db()
-
-def row_to_task(row):
-    return {"id": row["id"], "title": row["title"], "done": bool(row["done"])}
-
-
-def fetch_task(task_id):
-    db = get_db()
-    row = db.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone()
-    db.close()
-    return row_to_task(row) if row else None
-
-
 
 
 class NewTask(BaseModel):
@@ -67,8 +23,6 @@ class TaskUpdate(BaseModel):
     model_config = {
         "json_schema_extra": {"examples": [{"title": "Buy oat milk", "done": True}]}
     }
-
-
 
 
 NOT_FOUND = {404: {"description": "Task not found"}}
@@ -104,8 +58,6 @@ def list_tasks():
     return repository.list_tasks()
 
 
-
-
 @app.get("/tasks/{task_id}", summary="Get one task", responses={**NOT_FOUND, **BAD_REQUEST})
 def get_task(task_id: int):
     task = repository.get_task(task_id)
@@ -113,22 +65,18 @@ def get_task(task_id: int):
         return error(404, f"Task {task_id} not found")
     return task
 
+
 @app.post("/tasks", status_code=201, summary="Create a task", responses=BAD_REQUEST)
 def create_task(body: NewTask):
     title = body.title.strip()
     if not title:
         return error(400, "Title must not be empty")
-    db = get_db()
-    with db:
-        cursor = db.execute(
-            "INSERT INTO tasks (title, done) VALUES (?, ?)", (title, 0)
-        )
-    db.close()
-    return fetch_task(cursor.lastrowid)
+    return repository.create_task(title)
+
 
 @app.put("/tasks/{task_id}", summary="Update a task", responses={**NOT_FOUND, **BAD_REQUEST})
 def update_task(task_id: int, body: TaskUpdate):
-    task = fetch_task(task_id)
+    task = repository.get_task(task_id)
     if task is None:
         return error(404, f"Task {task_id} not found")
     if body.title is None and body.done is None:
@@ -137,23 +85,12 @@ def update_task(task_id: int, body: TaskUpdate):
         return error(400, "Title must not be empty")
     title = body.title.strip() if body.title is not None else task["title"]
     done = body.done if body.done is not None else task["done"]
-    db = get_db()
-    with db:
-        db.execute(
-            "UPDATE tasks SET title = ?, done = ? WHERE id = ?",
-            (title, int(done), task_id),
-        )
-    db.close()
-    return fetch_task(task_id)
+    return repository.update_task(task_id, title, done)
 
 
 @app.delete("/tasks/{task_id}", status_code=204, summary="Delete a task", responses={**NOT_FOUND, **BAD_REQUEST})
 def delete_task(task_id: int):
-    db = get_db()
-    with db:
-        cursor = db.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
-    db.close()
-    if cursor.rowcount == 0:
+    if not repository.delete_task(task_id):
         return error(404, f"Task {task_id} not found")
     return Response(status_code=204)
 
