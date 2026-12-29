@@ -3,8 +3,42 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.openapi.utils import get_openapi
 from pydantic import BaseModel, StrictBool, StrictStr
+import sqlite3
 
 app = FastAPI(title="Task API", version="1.0")
+DB_FILE = "tasks.db"
+
+
+def get_db():
+    db = sqlite3.connect(DB_FILE)
+    db.row_factory = sqlite3.Row  # lets us read columns by name
+    return db
+
+
+def init_db():
+    db = get_db()
+    with db:  # saves the changes, or undoes them if something fails
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS tasks (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL,
+                done INTEGER NOT NULL DEFAULT 0
+            )
+        """)
+        count = db.execute("SELECT COUNT(*) FROM tasks").fetchone()[0]
+        if count == 0:
+            db.executemany(
+                "INSERT INTO tasks (title, done) VALUES (?, ?)",
+                [
+                    ("Read the assignment", 1),
+                    ("Build the API", 0),
+                    ("Publish to GitHub", 0),
+                ],
+            )
+    db.close()
+
+
+init_db()
 
 # The "database": a list in memory. It resets when the server restarts.
 tasks = [
