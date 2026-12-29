@@ -148,22 +148,28 @@ def update_task(task_id: int, body: TaskUpdate):
         return error(404, f"Task {task_id} not found")
     if body.title is None and body.done is None:
         return error(400, "Send a title and/or done")
-    # Check everything before changing anything.
     if body.title is not None and not body.title.strip():
         return error(400, "Title must not be empty")
-    if body.title is not None:
-        task["title"] = body.title.strip()
-    if body.done is not None:
-        task["done"] = body.done
-    return task
+    title = body.title.strip() if body.title is not None else task["title"]
+    done = body.done if body.done is not None else task["done"]
+    db = get_db()
+    with db:
+        db.execute(
+            "UPDATE tasks SET title = ?, done = ? WHERE id = ?",
+            (title, int(done), task_id),
+        )
+    db.close()
+    return fetch_task(task_id)
 
 
 @app.delete("/tasks/{task_id}", status_code=204, summary="Delete a task", responses={**NOT_FOUND, **BAD_REQUEST})
 def delete_task(task_id: int):
-    task = find_task(task_id)
-    if task is None:
+    db = get_db()
+    with db:
+        cursor = db.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
+    db.close()
+    if cursor.rowcount == 0:
         return error(404, f"Task {task_id} not found")
-    tasks.remove(task)
     return Response(status_code=204)
 
 
