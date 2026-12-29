@@ -1,6 +1,10 @@
 # Task API
 
-A small CRUD API for a to-do list, built with Python and FastAPI. Tasks are stored in memory, so they reset when the server restarts.
+A small CRUD API for a to-do list, built with Python and FastAPI. A small CRUD API for a to-do list, built with Python and FastAPI. Tasks are stored in SQLite, so they survive a server restart.
+
+## Why SQLite
+
+It is a single file, needs no server or setup, and keeps data after a restart. The file is `tasks.db`, created automatically with three example tasks. It is git-ignored, so each clone starts fresh.
 
 ## Install and run
 
@@ -52,3 +56,5 @@ DELETE FROM tasks WHERE done = 1;
 ```
 
 This query deleted every completed task. Because I had just marked all tasks as done, it removed all three, and GET /tasks returned an empty list [] without restarting the server.
+
+![tasks table in DB Browser](db-browser.png)
