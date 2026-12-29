@@ -50,16 +50,7 @@ def fetch_task(task_id):
     db.close()
     return row_to_task(row) if row else None
 
-# The "database": a list in memory. It resets when the server restarts.
-tasks = [
-    {"id": 1, "title": "Read the assignment", "done": True},
-    {"id": 2, "title": "Build the API", "done": False},
-    {"id": 3, "title": "Publish to GitHub", "done": False},
-]
 
-
-# The next free id. It only goes up, so a deleted id is never reused.
-next_id = 4
 
 
 class NewTask(BaseModel):
@@ -77,11 +68,6 @@ class TaskUpdate(BaseModel):
     }
 
 
-def find_task(task_id):
-    for task in tasks:
-        if task["id"] == task_id:
-            return task
-    return None
 
 
 NOT_FOUND = {404: {"description": "Task not found"}}
@@ -114,10 +100,10 @@ def health():
 
 @app.get("/tasks", summary="List all tasks")
 def list_tasks():
-        db = get_db()
-        rows = db.execute("SELECT * FROM tasks ORDER BY id").fetchall()
-        db.close()
-        return [row_to_task(row) for row in rows]
+    db = get_db()
+    rows = db.execute("SELECT * FROM tasks ORDER BY id").fetchall()
+    db.close()
+    return [row_to_task(row) for row in rows]
 
 
 
