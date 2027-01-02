@@ -4,6 +4,7 @@ from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, StrictBool, StrictStr
 from supabase_auth.errors import AuthError
+from fastapi import FastAPI, Header, Request, Response
 
 import repository
 import auth
@@ -98,7 +99,19 @@ def delete_task(task_id: int):
     return Response(status_code=204)
 
 
-# Remove the automatic 422 from the docs, because this API returns 400 instead.
+
+@app.get("/public/info", summary="Public information")
+def public_info():
+    return {"message": "Welcome stranger! This info is public."}
+
+
+@app.get("/protected/profile", summary="Private profile")
+def profile(authorization: str | None = Header(default=None)):
+    parts = (authorization or "").split()
+    if len(parts) != 2 or parts[0].lower() != "bearer":
+        return error(401, "Access token required")
+    return {"message": "Token received, not verified yet"}
+
 class Credentials(BaseModel):
     email: str | None = None
     password: str | None = None
