@@ -4,7 +4,7 @@ from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, StrictBool, StrictStr
 from supabase_auth.errors import AuthError
-from fastapi import FastAPI, Header, Request, Response
+from fastapi import Depends, FastAPI, Header, Request, Response
 
 import repository
 import auth
@@ -105,20 +105,45 @@ def public_info():
     return {"message": "Welcome stranger! This info is public."}
 
 
-@app.get("/protected/profile", summary="Private profile")
-def profile(authorization: str | None = Header(default=None)):
+class AuthFailed(Exception):
+    def __init__(self, message):
+        self.message = message
+
+
+@app.exception_handler(AuthFailed)
+def auth_failed(request: Request, exc: AuthFailed):
+    return error(401, exc.message)
+
+
+# The guard: runs before any route that depends on it
+def current_user(authorization: str | None = Header(default=None)):
     parts = (authorization or "").split()
     if len(parts) != 2 or parts[0].lower() != "bearer":
-        return error(401, "Access token required")
+        raise AuthFailed("Access token required")
     try:
         result = auth.new_client().auth.get_user(parts[1])
     except AuthError:
-        return error(401, "Invalid or expired token")
+        raise AuthFailed("Invalid or expired token")
     if result is None or result.user is None:
-        return error(401, "Invalid or expired token")
-    user = result.user
+        raise AuthFailed("Invalid or expired token")
+    return {"user": result.user, "token": parts[1]}
+
+
+@app.get("/protected/profile", summary="Private profile")
+def profile(session=Depends(current_user)):
+    user = session["user"]
     return {"id": user.id, "email": user.email, "created_at": user.created_at}
-    
+
+
+@app.get("/protected/dashboard", summary="Private dashboard")
+def dashboard(session=Depends(current_user)):
+    return {"message": f"Welcome to your dashboard, {session['user'].email}"}
+
+
+@app.post("/auth/logout", status_code=204, summary="Log out")
+def logout(session=Depends(current_user)):
+    auth.new_client().auth.admin.sign_out(session["token"])
+    return Response(status_code=204)
 
 class Credentials(BaseModel):
     email: str | None = None
