@@ -110,7 +110,15 @@ def profile(authorization: str | None = Header(default=None)):
     parts = (authorization or "").split()
     if len(parts) != 2 or parts[0].lower() != "bearer":
         return error(401, "Access token required")
-    return {"message": "Token received, not verified yet"}
+    try:
+        result = auth.new_client().auth.get_user(parts[1])
+    except AuthError:
+        return error(401, "Invalid or expired token")
+    if result is None or result.user is None:
+        return error(401, "Invalid or expired token")
+    user = result.user
+    return {"id": user.id, "email": user.email, "created_at": user.created_at}
+    
 
 class Credentials(BaseModel):
     email: str | None = None
