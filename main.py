@@ -3,6 +3,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, StrictBool, StrictStr
+from supabase_auth.errors import AuthError
 
 import repository
 import auth
@@ -98,6 +99,39 @@ def delete_task(task_id: int):
 
 
 # Remove the automatic 422 from the docs, because this API returns 400 instead.
+class Credentials(BaseModel):
+    email: str | None = None
+    password: str | None = None
+
+
+@app.post("/auth/signup", status_code=201, summary="Create an account", responses=BAD_REQUEST)
+def signup(body: Credentials):
+    if not body.email or not body.password:
+        return error(400, "Email and password are required")
+    try:
+        result = auth.new_client().auth.sign_up(
+            {"email": body.email, "password": body.password}
+        )
+    except AuthError as exc:
+        return error(400, exc.message)
+    return result.user.model_dump(mode="json")
+
+
+@app.post("/auth/login", summary="Log in", responses=BAD_REQUEST)
+def login(body: Credentials):
+    if not body.email or not body.password:
+        return error(400, "Email and password are required")
+    try:
+        result = auth.new_client().auth.sign_in_with_password(
+            {"email": body.email, "password": body.password}
+        )
+    except AuthError:
+        return error(401, "Invalid login credentials")
+    return {
+        "access_token": result.session.access_token,
+        "refresh_token": result.session.refresh_token,
+    }
+
 def custom_openapi():
     if app.openapi_schema:
         return app.openapi_schema
