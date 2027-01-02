@@ -1,50 +1,36 @@
-# Task API
+# Task API with Auth
 
-A CRUD API for a to-do list, built with Python, FastAPI and PostgreSQL, running in Docker.
+A FastAPI to-do API with PostgreSQL in Docker, and sign up, log in and log out using Supabase Auth.
 
-## Run it
+## Setup
 
-Needs Docker Desktop. Copy the example settings, then start everything:
+1. Create a free Supabase project and turn off **Confirm email** (Authentication, Sign In / Providers, Email).
+2. Copy `.env.example` to `.env`.
+3. Set `SUPABASE_URL` and `SUPABASE_KEY` (the publishable key, never the secret key). `POSTGRES_PASSWORD` is the local database password.
+
+## Run
+
+Needs Docker Desktop:
 
 ```
-cp .env.example .env
-docker compose up
+docker compose up --build
 ```
 
-In Windows Command Prompt, use `copy` instead of `cp`. Open http://localhost:8000/docs for Swagger UI.
+Then open http://localhost:8000/docs.
 
-## Settings
+## Authentication (Supabase)
 
-See `.env.example`. `POSTGRES_PASSWORD` is used by Docker Compose. `DATABASE_URL` is only needed to run the app outside Docker. `.env` is git-ignored.
+Before running, create a Supabase project, turn off **Confirm email**, and set `SUPABASE_URL` and `SUPABASE_KEY` (publishable key only) in `.env`. Then run `docker compose up --build`.
 
-## Endpoints
-
-| Method | Path | What it does | Status codes |
+| Method | Path | Token needed | Success |
 |---|---|---|---|
-| GET | `/` | Describe the API | 200 |
-| GET | `/health` | Health check | 200 |
-| GET | `/tasks` | List all tasks | 200 |
-| GET | `/tasks/{id}` | Get one task | 200, 400, 404 |
-| POST | `/tasks` | Create a task | 201, 400 |
-| PUT | `/tasks/{id}` | Update title and/or done | 200, 400, 404 |
-| DELETE | `/tasks/{id}` | Delete a task | 204, 400, 404 |
+| POST | `/auth/signup` | No | 201 |
+| POST | `/auth/login` | No | 200 |
+| POST | `/auth/logout` | Yes | 204 |
+| GET | `/protected/profile` | Yes | 200 |
+| GET | `/public/info` | No | 200 |
 
-## Example
-
-```
-$ curl -i -X POST http://localhost:8000/tasks -H "Content-Type: application/json" -d '{"title":"Compose test"}'
-HTTP/1.1 201 Created
-date: Tue, 29 Dec 2026 12:03:59 GMT
-server: uvicorn
-content-length: 44
-content-type: application/json
-
-{"id":4,"title":"Compose test","done":false}
-```
-
-## Data in Postgres
-
-![Tasks table in psql](db-postgres.png)
+`/protected/dashboard` also needs a token. Send it as `Authorization: Bearer <token>`. Missing input gives 400; a bad or missing token, or a wrong password, gives 401. Task endpoints are not protected.
 
 ## Swagger UI
 
