@@ -5,6 +5,8 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, StrictBool, StrictStr
 from supabase_auth.errors import AuthError
 from fastapi import Depends, FastAPI, Header, Request, Response
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+
 
 import repository
 import auth
@@ -114,19 +116,22 @@ class AuthFailed(Exception):
 def auth_failed(request: Request, exc: AuthFailed):
     return error(401, exc.message)
 
-
+bearer = HTTPBearer(auto_error=False)
+    
 # The guard: runs before any route that depends on it
-def current_user(authorization: str | None = Header(default=None)):
-    parts = (authorization or "").split()
-    if len(parts) != 2 or parts[0].lower() != "bearer":
+def current_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
+):
+    if credentials is None:
         raise AuthFailed("Access token required")
+    token = credentials.credentials
     try:
-        result = auth.new_client().auth.get_user(parts[1])
+        result = auth.new_client().auth.get_user(token)
     except AuthError:
         raise AuthFailed("Invalid or expired token")
     if result is None or result.user is None:
         raise AuthFailed("Invalid or expired token")
-    return {"user": result.user, "token": parts[1]}
+    return {"user": result.user, "token": token}
 
 
 @app.get("/protected/profile", summary="Private profile")
