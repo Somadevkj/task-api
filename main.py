@@ -5,9 +5,11 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, StrictBool, StrictStr
 
 import repository
+import auth
 
 app = FastAPI(title="Task API", version="1.0")
 repository.init_db()
+auth.check_connection()
 
 
 class NewTask(BaseModel):
